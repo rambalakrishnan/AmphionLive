@@ -72,14 +72,31 @@ jobs:
       - name: Deploy Pi host
         run: pnpm --filter @amphionlive/host-pi deploy --prod ./deploy/pi
 
+      - name: Ensure sidecar in deployed bundle
+        run: |
+          src=harness/audio-io/npm/linux-arm64
+          dst=deploy/pi/node_modules/@amphionteam/amphionlive-voice-linux-arm64
+          echo "Deployed sidecar files:"
+          find deploy/pi -name amphionlive-voice -type f -print
+          if [ ! -x "$dst/bin/amphionlive-voice" ]; then
+            echo "Sidecar missing or not executable in deployed tree; staging platform package"
+            mkdir -p "$dst"
+            cp -a "$src/." "$dst/"
+            chmod 755 "$dst/bin/amphionlive-voice"
+          fi
+
       - name: Verify deployed bundle
         run: |
           sidecar=deploy/pi/node_modules/@amphionteam/amphionlive-voice-linux-arm64/bin/amphionlive-voice
+          echo "Checking sidecar at $sidecar"
           test -f "$sidecar"
           test -x "$sidecar"
-          file "$sidecar" | tee /dev/stderr | grep -q 'ARM aarch64'
+          file "$sidecar"
+          file "$sidecar" | grep -q 'ARM aarch64'
+          echo "Checking extension files"
           test -f deploy/pi/dist/index.js
           test -f deploy/pi/package.json
+          echo "Deployed bundle verified"
 
       - name: Create tarball
         run: |
